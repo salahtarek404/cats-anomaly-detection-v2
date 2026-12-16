@@ -1,0 +1,157 @@
+{
+  "best_config": "Model2 RMSprop 30 epochs 95th pct",
+  "reported": {
+    "f1": 0.1720549294907322,
+    "precision": 0.117999831066813,
+    "recall": 0.3175,
+    "roc_auc_reported": 0.6410876184032476,
+    "accuracy": 0.9551833333333334
+  },
+  "recomputed_from_predictions": {
+    "f1": 0.1720549294907322,
+    "precision": 0.11799983106681308,
+    "recall": 0.3175,
+    "roc_auc_from_binary_predictions": 0.6410876184032476,
+    "accuracy": 0.9551833333333334
+  },
+  "n_points": 300000,
+  "n_anomalous_points": 4400,
+  "anomaly_rate": 0.014666666666666666,
+  "always_normal_accuracy": 0.9853333333333333,
+  "label_runs_in_prediction_file": [
+    [
+      5980,
+      10380
+    ]
+  ],
+  "all_configs": [
+    {
+      "config": "Model2 RMSprop 30 epochs 95th pct",
+      "f1": 0.1720549294907322,
+      "precision": 0.117999831066813,
+      "recall": 0.3175,
+      "roc_auc_reported": 0.6410876184032476,
+      "accuracy": 0.9551833333333334
+    },
+    {
+      "config": "Model2 Adam 60 epochs 95th pct",
+      "f1": 0.1658417354109379,
+      "precision": 0.1134141245298788,
+      "recall": 0.3084090909090909,
+      "roc_auc_reported": 0.6362613790134087,
+      "accuracy": 0.9544966666666668
+    },
+    {
+      "config": "Model2 RMSprop 60 epochs 95th pct",
+      "f1": 0.1614483228966458,
+      "precision": 0.1110069059595873,
+      "recall": 0.2959090909090909,
+      "roc_auc_reported": 0.6303175359822856,
+      "accuracy": 0.9549166666666666
+    },
+    {
+      "config": "Model2 RMSprop 30 epochs 90th pct",
+      "f1": 0.1429135412554283,
+      "precision": 0.0864787386526517,
+      "recall": 0.4113636363636364,
+      "roc_auc_reported": 0.6733408168286382,
+      "accuracy": 0.9276333333333332
+    },
+    {
+      "config": "Model2 Adam 30 epochs 95th pct",
+      "f1": 0.1403486688904273,
+      "precision": 0.09704935155366,
+      "recall": 0.2534090909090909,
+      "roc_auc_reported": 0.6091571841554927,
+      "accuracy": 0.95447
+    },
+    {
+      "config": "Model2 RMSprop 60 epochs 90th pct",
+      "f1": 0.1333766550239623,
+      "precision": 0.0811986944911482,
+      "recall": 0.3731818181818181,
+      "roc_auc_reported": 0.6551633042194611,
+      "accuracy": 0.9288733333333332
+    },
+    {
+      "config": "Model2 Adam 60 epochs 90th pct",
+      "f1": 0.1241351729654069,
+      "precision": 0.0753215239019655,
+      "recall": 0.3527272727272727,
+      "roc_auc_reported": 0.6441359638331898,
+      "accuracy": 0.9269966666666668
+    },
+    {
+      "config": "Model2 Adam 30 epochs 90th pct",
+      "f1": 0.122146673142302,
+      "precision": 0.0743056923379948,
+      "recall": 0.3429545454545454,
+      "roc_auc_reported": 0.6396792348382335,
+      "accuracy": 0.9277
+    },
+    {
+      "config": "Model1 RMSprop 60 epochs 95th pct",
+      "f1": 0.1140390055084114,
+      "precision": 0.0681858643403952,
+      "recall": 0.3481818181818182,
+      "roc_auc_reported": 0.6386781891991634,
+      "accuracy": 0.9206533333333332
+    },
+    {
+      "config": "Model1 Adam 30 epochs 95th pct",
+      "f1": 0.1061227326429911,
+      "precision": 0.0626384444991385,
+      "recall": 0.3470454545454545,
+      "roc_auc_reported": 0.6348708328207652,
+      "accuracy": 0.9142533333333334
+    },
+    {
+      "config": "Model1 Adam 60 epochs 95th pct",
+      "f1": 0.1058935428188959,
+      "precision": 0.0626589402593071,
+      "recall": 0.3415909090909091,
+      "roc_auc_reported": 0.632764331406077,
+      "accuracy": 0.9153966666666666
+    },
+    {
+      "config": "Model1 RMSprop 60 epochs 90th pct",
+      "f1": 0.0836581894684734,
+      "precision": 0.0460041285756414,
+      "recall": 0.4609090909090909,
+      "roc_auc_reported": 0.659319565752245,
+      "accuracy": 0.85191
+    },
+    {
+      "config": "Model1 RMSprop 30 epochs 95th pct",
+      "f1": 0.0815197344153448,
+      "precision": 0.0486569793042712,
+      "recall": 0.2511363636363636,
+      "roc_auc_reported": 0.5890238651740682,
+      "accuracy": 0.917
+    },
+    {
+      "config": "Model1 RMSprop 30 epochs 90th pct",
+      "f1": 0.0793008509928249,
+      "precision": 0.0436569906301671,
+      "recall": 0.4320454545454545,
+      "roc_auc_reported": 0.6455846352564891,
+      "accuracy": 0.85286
+    },
+    {
+      "config": "Model1 Adam 30 epochs 90th pct",
+      "f1": 0.0774454169471963,
+      "precision": 0.0423032468214773,
+      "recall": 0.4575,
+      "roc_auc_reported": 0.6516661028416779,
+      "accuracy": 0.8401366666666666
+    },
+    {
+      "config": "Model1 Adam 60 epochs 90th pct",
+      "f1": 0.0764812632130362,
+      "precision": 0.0416709139467085,
+      "recall": 0.4645454545454545,
+      "roc_auc_reported": 0.6527615635379506,
+      "accuracy": 0.8354566666666666
+    }
+  ]
+}
