@@ -47,6 +47,9 @@ services:
       MODEL_BUNDLE: /app/artifacts/models/${MODEL:-E4c_lstm_ae_w128_last16}.joblib
       KAFKA_BOOTSTRAP: kafka:9092
       TORCH_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
     ports: ["8000:8000"]
     depends_on: {kafka-init: {condition: service_completed_successfully}}
     healthcheck:
