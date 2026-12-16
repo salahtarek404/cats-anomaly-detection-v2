@@ -1,0 +1,108 @@
+# CATS v2 experiment registry. Runs are executed top to bottom, cheapest first.
+data:
+  path: data/data.parquet        # data.parquet from the original project, or data.csv from Kaggle/Zenodo
+  metadata: data/metadata.csv    # optional: anomaly table with root-cause labels (needed for step 5)
+
+# Row ranges [start, end). CATS rows 0..999,999 are anomaly-free.
+splits:
+  train:        [0, 900000]          # nominal, model fitting
+  early_stop:   [900000, 1000000]    # nominal, early stopping only
+  tune:         [1000000, 1300000]   # labelled; thresholds are chosen here (= the original project's test window)
+  test:         [1300000, 5000000]   # held out; scored once per run with a fixed threshold
+  baseline_val: [400000, 500000]     # the original project's validation window (percentile thresholds)
+
+eval:
+  score_stride: 1
+  root_cause: true
+  latency_samples: 300
+
+tracking:
+  mlflow: true
+  experiment: cats-v2
+  out_dir: results
+  save_models: artifacts/models
+  save_scores: artifacts/scores
+
+experiments:
+  # ---- Step 1: reproduce the published baseline (Model 2, RMSprop, 30 epochs, 95th pct) ----
+  - name: E0_baseline_repro
+    step: "1 reproduce"
+    model: dense_ae
+    params: {window: 1, hidden: [64, 32, 16], out_activation: tanh, optimizer: rmsprop, lr: 0.001,
+             epochs: 30, batch_size: 64, windows_per_epoch: null, patience: null, keras_compat: true}
+    train: [0, 280000]          # Keras validation_split=0.3 of rows 0..400k -> first 70 % trained on
+    early_stop: [280000, 400000]
+    scaler: full                # the original fit StandardScaler on all 5M rows (leak copied on purpose)
+    threshold: {method: percentile, q: 95, on: baseline_val}
+    eval_on: [tune, test]       # tune = the original test window, to confirm ~0.17
+
+  # ---- Step 2.1: same model, threshold from the validation PR curve ----
+  - name: E1_baseline_pr_threshold
+    step: "2.1 threshold"
+    reuse: E0_baseline_repro
+    threshold: {method: best_f1, on: tune}
+    eval_on: [tune, test]
+
+  - name: E1b_dense_linear_out
+    step: "2.1 threshold"
+    model: dense_ae
+    params: {window: 1, hidden: [64, 32, 16], out_activation: linear, optimizer: adam, lr: 0.001,
+             epochs: 20, batch_size: 256, windows_per_epoch: 400000, patience: 4}
+    threshold: {method: best_f1, on: tune}
+
+  # ---- Step 2.2: sliding windows scored by window reconstruction error ----
+  - name: E2a_dense_window64
+    step: "2.2 windows"
+    model: dense_ae
+    params: &dense_win {window: 64, hidden: [512, 128, 32], out_activation: linear, optimizer: adam,
+                        lr: 0.001, epochs: 20, batch_size: 256, windows_per_epoch: 200000, patience: 4}
+  - name: E2b_dense_window128
+    step: "2.2 windows"
+    model: dense_ae
+    params: {<<: *dense_win, window: 128}
+  - name: E2c_dense_window256
+    step: "2.2 windows"
+    model: dense_ae
+    params: {<<: *dense_win, window: 256}
+
+  # ---- Step 2.3: simple baselines ----
+  - name: E3a_pca_point
+    step: "2.3 simple baselines"
+    model: pca
+    params: {window: 1, n_components: 0.95}
+  - name: E3b_pca_window128
+    step: "2.3 simple baselines"
+    model: pca
+    params: {window: 128, n_components: 0.95, max_fit_windows: 80000}
+  - name: E3c_iforest_point
+    step: "2.3 simple baselines"
+    model: iforest
+    params: {window: 1, n_estimators: 200}
+  - name: E3d_iforest_window128
+    step: "2.3 simple baselines"
+    model: iforest
+    params: {window: 128, n_estimators: 200, max_fit_windows: 200000}
+
+  # ---- Step 2.4: sequence autoencoders ----
+  - name: E4a_lstm_ae_w128
+    step: "2.4 sequence models"
+    model: lstm_ae
+    params: {window: 128, hidden: 64, latent: 32, optimizer: adam, lr: 0.001, epochs: 15,
+             batch_size: 256, windows_per_epoch: 100000, patience: 3}
+  - name: E4b_cnn_ae_w128
+    step: "2.4 sequence models"
+    model: cnn_ae
+    params: {window: 128, channels: [32, 64], latent: 16, optimizer: adam, lr: 0.001, epochs: 15,
+             batch_size: 256, windows_per_epoch: 100000, patience: 3}
+  # same trained models, scored on the last 16 steps of each window (sharper localisation)
+  - name: E4c_lstm_ae_w128_last16
+    step: "2.4 sequence models"
+    reuse: E4a_lstm_ae_w128
+    score_override: {score_reduce: last, last_k: 16}
+  - name: E4d_cnn_ae_w128_last16
+    step: "2.4 sequence models"
+    reuse: E4b_cnn_ae_w128
+    score_override: {score_reduce: last, last_k: 16}
+
+# Step 2.5 (root cause) runs automatically for every model with per-channel errors
+# when data.metadata is set; see results/RESULTS.md.

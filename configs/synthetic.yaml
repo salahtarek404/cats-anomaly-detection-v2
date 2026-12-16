@@ -1,0 +1,56 @@
+# Smoke test on a small CATS-shaped synthetic dataset. Exercises the full pipeline
+# in a few minutes on a laptop CPU. These numbers are NOT results; never report them.
+data:
+  synthetic: {n: 300000, nominal_rows: 180000, n_anomalies: 40, seed: 0}
+
+splits:
+  train:        [0, 140000]
+  early_stop:   [140000, 180000]
+  tune:         [180000, 230000]
+  test:         [230000, 300000]
+  baseline_val: [100000, 120000]
+
+eval: {score_stride: 1, root_cause: true, latency_samples: 100}
+
+tracking:
+  mlflow: false
+  out_dir: results/synthetic
+  save_models: artifacts/synthetic/models
+  save_scores: artifacts/synthetic/scores
+
+experiments:
+  - name: E0_baseline_repro
+    model: dense_ae
+    params: {window: 1, hidden: [64, 32, 16], out_activation: tanh, optimizer: rmsprop, lr: 0.001,
+             epochs: 2, batch_size: 64, windows_per_epoch: null, patience: null, keras_compat: true}
+    train: [0, 70000]
+    early_stop: [70000, 100000]
+    scaler: full
+    threshold: {method: percentile, q: 95, on: baseline_val}
+  - name: E1_baseline_pr_threshold
+    reuse: E0_baseline_repro
+    threshold: {method: best_f1, on: tune}
+  - name: E2b_dense_window128
+    model: dense_ae
+    params: {window: 128, hidden: [256, 64, 16], optimizer: adam, epochs: 2, windows_per_epoch: 20000, patience: 2}
+  - name: E3a_pca_point
+    model: pca
+    params: {window: 1, n_components: 0.95}
+  - name: E3b_pca_window64
+    model: pca
+    params: {window: 64, n_components: 0.95, max_fit_windows: 30000}
+  - name: E3c_iforest_point
+    model: iforest
+    params: {window: 1, n_estimators: 100}
+  - name: E3d_iforest_window64
+    model: iforest
+    params: {window: 64, n_estimators: 100, max_fit_windows: 50000}
+  - name: E4a_lstm_ae_w64
+    model: lstm_ae
+    params: {window: 64, hidden: 32, latent: 16, epochs: 2, windows_per_epoch: 10000, patience: 2}
+  - name: E4b_cnn_ae_w64
+    model: cnn_ae
+    params: {window: 64, epochs: 2, windows_per_epoch: 10000, patience: 2}
+  - name: E4c_lstm_ae_w64_last16
+    reuse: E4a_lstm_ae_w64
+    score_override: {score_reduce: last, last_k: 16}
