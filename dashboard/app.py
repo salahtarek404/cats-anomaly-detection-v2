@@ -28,11 +28,11 @@ except Exception as exc:  # API not up yet
     st.rerun()
 
 c = st.columns(6)
-c[0].metric("Model", stats["model"])
+c[0].metric("Model", stats["model"].split("_")[0])
 c[1].metric("Messages", f"{stats['messages']:,}")
-c[2].metric("Throughput", f"{stats['throughput_msg_s'] or 0:,.0f} msg/s")
-c[3].metric("End-to-end p95", f"{stats['e2e_p95_ms'] or 0:.1f} ms")
-c[4].metric("Model p50", f"{stats['model_p50_ms'] or 0:.2f} ms")
+c[2].metric("Throughput (msg/s)", f"{stats['throughput_msg_s'] or 0:,.0f}")
+c[3].metric("End-to-end p95 (ms)", f"{stats['e2e_p95_ms'] or 0:.1f}")
+c[4].metric("Model p50 (ms)", f"{stats['model_p50_ms'] or 0:.2f}")
 c[5].metric("Online F1", f"{stats['online_f1']:.3f}")
 
 if not rec.empty:
@@ -41,8 +41,9 @@ if rec.empty:
     st.info("No scored messages yet. Start the producer.")
 else:
     thr = stats["threshold"]
-    base = alt.Chart(rec).encode(x=alt.X("i:Q", title="row"))
-    truth = alt.Chart(rec[rec.y == 1]).mark_rule(color="#f2b8b5", opacity=0.6).encode(x="i:Q")
+    xs = alt.X("i:Q", title="row", scale=alt.Scale(domain=[int(rec.i.min()), int(rec.i.max())], nice=False))
+    base = alt.Chart(rec).encode(x=xs)
+    truth = alt.Chart(rec[rec.y == 1]).mark_rule(color="#f2b8b5", opacity=0.6).encode(x=xs)
     line = base.mark_line(color="#3b6ea8", strokeWidth=1).encode(y=alt.Y("score:Q", scale=alt.Scale(type="log"), title="anomaly score"))
     rule = alt.Chart(pd.DataFrame({"t": [thr]})).mark_rule(color="#c0392b", strokeDash=[6, 4]).encode(y="t:Q")
     alerts = base.transform_filter("datum.alert").mark_point(color="#c0392b", size=18, filled=True).encode(y="score:Q")
