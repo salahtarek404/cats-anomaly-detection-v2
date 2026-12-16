@@ -1,0 +1,12 @@
+# streaming stack image (torch CPU is installed separately in docker/Dockerfile)
+numpy>=1.26
+pandas>=2.0
+scikit-learn==1.6.1
+pyyaml>=6
+joblib>=1.3
+fastapi>=0.110
+uvicorn>=0.29
+confluent-kafka>=2.3
+requests>=2.31
+streamlit>=1.33
+altair>=5
