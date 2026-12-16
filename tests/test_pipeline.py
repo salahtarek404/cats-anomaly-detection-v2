@@ -125,3 +125,23 @@ def test_metadata_year_shift_is_detected(tmp_path, data):
     d = load_cats(tmp_path / "d.csv", tmp_path / "m.csv")
     assert d.anomalies[["start", "end"]].values.tolist() == [[500, 560], [2000, 2100]]
     assert d.anomalies.root_cause.tolist() == ["aimp", "bed1"]
+
+
+def test_metadata_arbitrary_offset_is_found_by_fft(tmp_path, data):
+    n = 6000
+    df = pd.DataFrame(data.X[:n], columns=data.channels)
+    df.insert(0, "timestamp", data.timestamps[:n].astype(str))
+    y = np.zeros(n, int)
+    spans = [(600, 700), (1500, 1520), (3000, 3400), (5000, 5100)]
+    for a, b in spans:
+        y[a:b] = 1
+    df["y"] = y
+    df.to_csv(tmp_path / "d.csv", index=False)
+    off = pd.Timedelta(days=365, seconds=777)           # not a whole number of days
+    meta = pd.DataFrame({"start_time": [str(data.timestamps[a] + off) for a, b in spans],
+                         "end_time": [str(data.timestamps[b - 1] + off) for a, b in spans],
+                         "root_cause": ["aimp", "bed1", "cfo1", "amud"]})
+    meta.to_csv(tmp_path / "m.csv", index=False)
+    d = load_cats(tmp_path / "d.csv", tmp_path / "m.csv")
+    assert d.anomalies[["start", "end"]].values.tolist() == [list(s) for s in spans]
+    assert d.anomalies.root_cause.tolist() == ["aimp", "bed1", "cfo1", "amud"]

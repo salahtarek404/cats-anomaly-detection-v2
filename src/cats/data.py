@@ -98,6 +98,29 @@ def _align(meta_start, meta_end, timestamps, y, shift):
     return st, en, float(hit) * float(ok.mean())
 
 
+def _fft_align(ms, me, y):
+    """Find any constant row offset between the metadata intervals and y (1 Hz data)
+    by cross-correlating the two indicator series."""
+    n = len(y)
+    t0 = ms.min()
+    a = ((ms - t0).dt.total_seconds().to_numpy()).astype(np.int64)
+    b = ((me - t0).dt.total_seconds().to_numpy()).astype(np.int64) + 1
+    m = int(b.max()) + 1
+    ind = np.zeros(m)
+    for u, v in zip(a, b):
+        ind[u:v] = 1.0
+    size = 1 << int(n + m - 1).bit_length()
+    cc = np.fft.irfft(np.fft.rfft(y.astype(np.float64), size) * np.conj(np.fft.rfft(ind, size)), size)
+    ks = np.arange(-(m - 1), n)
+    k = int(ks[np.argmax(cc[ks % size])])
+    st, en = a + k, b + k
+    ok = (en > 0) & (st < n)
+    if not ok.any():
+        return None
+    hit = np.mean([y[max(u, 0):min(v, n)].mean() > 0.5 for u, v in zip(st[ok], en[ok])])
+    return st, en, float(hit) * float(ok.mean())
+
+
 def load_metadata(path, timestamps: pd.Index | None, y: np.ndarray) -> pd.DataFrame:
     """Map the CATS metadata table (start/end time, root cause) onto row indices.
 
@@ -123,7 +146,12 @@ def load_metadata(path, timestamps: pd.Index | None, y: np.ndarray) -> pd.DataFr
                 best = (days, r)
         days, (st, en, score) = best
         print(f"metadata: data spans {timestamps[0]} .. {timestamps[-1]}; "
-              f"metadata spans {ms.min()} .. {me.max()}; best shift {days} d, alignment {score:.0%}")
+              f"metadata spans {ms.min()} .. {me.max()}; best whole-day shift {days} d, alignment {score:.0%}")
+        if score < 0.8:
+            r = _fft_align(ms, me, y)
+            if r is not None and r[2] > score:
+                st, en, score = r
+                print(f"metadata: FFT lag search found a constant offset, alignment {score:.0%}")
         if score < 0.8:
             print("WARNING: metadata does not line up with the labels (different CATS version?). "
                   "Using events found in y; root-cause results are skipped.")
