@@ -33,14 +33,14 @@ experiments:
     train: [0, 280000]          # Keras validation_split=0.3 of rows 0..400k -> first 70 % trained on
     early_stop: [280000, 400000]
     scaler: full                # the original fit StandardScaler on all 5M rows (leak copied on purpose)
-    threshold: {method: percentile, q: 95, on: baseline_val}
+    threshold: {method: percentile, q: 95, "on": baseline_val}
     eval_on: [tune, test]       # tune = the original test window, to confirm ~0.17
 
   # ---- Step 2.1: same model, threshold from the validation PR curve ----
   - name: E1_baseline_pr_threshold
     step: "2.1 threshold"
     reuse: E0_baseline_repro
-    threshold: {method: best_f1, on: tune}
+    threshold: {method: best_f1, "on": tune}
     eval_on: [tune, test]
 
   - name: E1b_dense_linear_out
@@ -48,7 +48,7 @@ experiments:
     model: dense_ae
     params: {window: 1, hidden: [64, 32, 16], out_activation: linear, optimizer: adam, lr: 0.001,
              epochs: 20, batch_size: 256, windows_per_epoch: 400000, patience: 4}
-    threshold: {method: best_f1, on: tune}
+    threshold: {method: best_f1, "on": tune}
 
   # ---- Step 2.2: sliding windows scored by window reconstruction error ----
   - name: E2a_dense_window64

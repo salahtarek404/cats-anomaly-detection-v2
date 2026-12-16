@@ -26,10 +26,10 @@ experiments:
     train: [0, 70000]
     early_stop: [70000, 100000]
     scaler: full
-    threshold: {method: percentile, q: 95, on: baseline_val}
+    threshold: {method: percentile, q: 95, "on": baseline_val}
   - name: E1_baseline_pr_threshold
     reuse: E0_baseline_repro
-    threshold: {method: best_f1, on: tune}
+    threshold: {method: best_f1, "on": tune}
   - name: E2b_dense_window128
     model: dense_ae
     params: {window: 128, hidden: [256, 64, 16], optimizer: adam, epochs: 2, windows_per_epoch: 20000, patience: 2}

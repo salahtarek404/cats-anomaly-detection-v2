@@ -49,9 +49,18 @@ def single_thread():
             torch.set_num_threads(prev)
 
 
+def _fix_yaml_on(o):
+    """YAML 1.1 reads a bare ``on`` key as the boolean True; put the string back."""
+    if isinstance(o, dict):
+        return {("on" if k is True else k): _fix_yaml_on(v) for k, v in o.items()}
+    if isinstance(o, list):
+        return [_fix_yaml_on(v) for v in o]
+    return o
+
+
 def load_config(path: str) -> dict:
     with open(path) as f:
-        return yaml.safe_load(f)
+        return _fix_yaml_on(yaml.safe_load(f))
 
 
 def _rng(r):

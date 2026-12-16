@@ -98,3 +98,30 @@ def test_bundle_roundtrip(tmp_path, data, scaled):
     b = load_bundle(tmp_path / "b.joblib")
     r = [StreamScorer(b).update(x) for x in data.X[:1]]
     assert r[0]["warming_up"]
+
+
+def test_yaml_on_key_is_a_string(tmp_path):
+    from cats.experiments import load_config
+    p = tmp_path / "c.yaml"
+    p.write_text("a: {threshold: {method: percentile, on: baseline_val}}\nb: [{x: {on: tune}}]\n")
+    c = load_config(str(p))
+    assert c["a"]["threshold"]["on"] == "baseline_val" and c["b"][0]["x"]["on"] == "tune"
+    from cats.experiments import load_config as lc
+    real = lc("configs/cats.yaml")
+    assert all("on" in e["threshold"] for e in real["experiments"] if "threshold" in e)
+
+
+def test_metadata_year_shift_is_detected(tmp_path, data):
+    df = pd.DataFrame(data.X[:3000], columns=data.channels)
+    df.insert(0, "timestamp", data.timestamps[:3000].astype(str))
+    y = np.zeros(3000, int); y[500:560] = 1; y[2000:2100] = 1
+    df["y"] = y
+    df.to_csv(tmp_path / "d.csv", index=False)
+    yr = pd.Timedelta(days=365)
+    meta = pd.DataFrame({"start_time": [str(data.timestamps[500] + yr), str(data.timestamps[2000] + yr)],
+                         "end_time": [str(data.timestamps[559] + yr), str(data.timestamps[2099] + yr)],
+                         "root_cause": ["aimp", "bed1"]})
+    meta.to_csv(tmp_path / "m.csv", index=False)
+    d = load_cats(tmp_path / "d.csv", tmp_path / "m.csv")
+    assert d.anomalies[["start", "end"]].values.tolist() == [[500, 560], [2000, 2100]]
+    assert d.anomalies.root_cause.tolist() == ["aimp", "bed1"]
