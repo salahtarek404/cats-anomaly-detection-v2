@@ -26,7 +26,7 @@ from .core import StreamScorer, load_bundle
 
 
 class Stats:
-    def __init__(self, maxlen: int = 200_000):
+    def __init__(self, maxlen: int = 50_000):
         self.lock = threading.Lock()
         self.recent = deque(maxlen=5_000)
         self.e2e_ms = deque(maxlen=maxlen)
@@ -59,18 +59,22 @@ class Stats:
                 self.tp += a and t; self.fp += a and not t; self.fn += (not a) and t
 
     def summary(self) -> dict:
+        # copy under the lock, compute outside it, so a dashboard poll never stalls the consumer thread
         with self.lock:
-            def pct(d, q):
-                return float(np.percentile(np.fromiter(d, float), q)) if d else None
+            e2e, mdl = np.fromiter(self.e2e_ms, float), np.fromiter(self.model_ms, float)
+            n, alerts, tp, fp, fn = self.n, self.alerts, self.tp, self.fp, self.fn
             dur = (self.last_ns - self.first_ns) / 1e9 if self.n > 1 else None
-            p = self.tp / (self.tp + self.fp) if self.tp + self.fp else 0.0
-            r = self.tp / (self.tp + self.fn) if self.tp + self.fn else 0.0
-            return {"messages": self.n, "alerts": self.alerts,
-                    "throughput_msg_s": (self.n - 1) / dur if dur else None,
-                    "e2e_p50_ms": pct(self.e2e_ms, 50), "e2e_p95_ms": pct(self.e2e_ms, 95), "e2e_p99_ms": pct(self.e2e_ms, 99),
-                    "model_p50_ms": pct(self.model_ms, 50), "model_p95_ms": pct(self.model_ms, 95),
-                    "online_precision": p, "online_recall": r,
-                    "online_f1": 2 * p * r / (p + r) if p + r else 0.0}
+
+        def pct(a, q):
+            return float(np.percentile(a, q)) if len(a) else None
+        p = tp / (tp + fp) if tp + fp else 0.0
+        r = tp / (tp + fn) if tp + fn else 0.0
+        return {"messages": n, "alerts": alerts,
+                "throughput_msg_s": (n - 1) / dur if dur else None,
+                "e2e_p50_ms": pct(e2e, 50), "e2e_p95_ms": pct(e2e, 95), "e2e_p99_ms": pct(e2e, 99),
+                "model_p50_ms": pct(mdl, 50), "model_p95_ms": pct(mdl, 95),
+                "online_precision": p, "online_recall": r,
+                "online_f1": 2 * p * r / (p + r) if p + r else 0.0}
 
 
 STATE: dict = {}
