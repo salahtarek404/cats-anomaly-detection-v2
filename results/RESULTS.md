@@ -48,3 +48,9 @@ Rows 1,300,000-4,999,999; 180 anomaly events, 4.62% anomalous points. Thresholds
 † point-adjusted F1 marks a whole event as detected after a single hit; it inflates scores and is shown only next to the plain F1. Root-cause random baseline: 0.06 / 0.18 (all events, detected or not).
 
 **Headline:** the reproduced baseline scores F1 0.213; the best model here (E4a_lstm_ae_w128) scores F1 0.567 (2.7x).
+
+### 3. Streaming (Kafka -> FastAPI scorer, Docker Compose)
+
+| Model | Messages | Throughput (msg/s) | End-to-end p50 / p95 / p99 (ms) | Model p50 / p95 (ms) |
+|---|---|---|---|---|
+| E4a_lstm_ae_w128 | 20,000 | 50 | 4.5 / 9.1 / 67.5 | 1.68 / 3.67 |

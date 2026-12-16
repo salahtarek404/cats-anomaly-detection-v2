@@ -1,0 +1,1 @@
+Reproduced a published autoencoder baseline on the CATS dataset (F1 0.17) with an honest time-ordered evaluation, then improved it to F1 0.47 (PCA, original data file) and 0.57 (LSTM autoencoder, official release), 2.7x over the reproduced baseline; real-time scoring over Kafka with 4.5 ms median end-to-end latency per event.

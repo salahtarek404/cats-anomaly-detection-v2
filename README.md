@@ -82,6 +82,12 @@ Rows 1,300,000-4,999,999; 180 anomaly events, 4.62% anomalous points. Thresholds
 † point-adjusted F1 marks a whole event as detected after a single hit; it inflates scores and is shown only next to the plain F1. Root-cause random baseline: 0.06 / 0.18 (all events, detected or not).
 
 **Headline:** the reproduced baseline scores F1 0.213; the best model here (E4a_lstm_ae_w128) scores F1 0.567 (2.7x).
+
+### 3. Streaming (Kafka -> FastAPI scorer, Docker Compose)
+
+| Model | Messages | Throughput (msg/s) | End-to-end p50 / p95 / p99 (ms) | Model p50 / p95 (ms) |
+|---|---|---|---|---|
+| E4a_lstm_ae_w128 | 20,000 | 50 | 4.5 / 9.1 / 67.5 | 1.68 / 3.67 |
 <!-- RESULTS:END -->
 
 Every run is logged to MLflow (`make mlflow-ui`) and to `results/runs.jsonl`; the tables above are
@@ -186,7 +192,7 @@ replay.csv ─► producer ─► Kafka topic cats.telemetry (1 partition) ─�
 
 ```bash
 make replay                                        # first 200k test rows -> artifacts/replay.csv
-make stream MODEL=E4c_lstm_ae_w128_last16          # Kafka + scorer + producer + dashboard (localhost:8501)
+make stream MODEL=E4a_lstm_ae_w128                  # Kafka + scorer + producer + dashboard (localhost:8501)
 make bench                                         # writes results/streaming_benchmark.json, updates the table
 ```
 
@@ -194,6 +200,14 @@ The scorer reports end-to-end latency (producer timestamp → scored) and model-
 (p50/p95/p99), throughput, and running precision/recall against the replayed labels. Replay as fast as
 possible (`REPLAY_RATE=0`) for throughput, or at a fixed rate (`REPLAY_RATE=100`) for latency under load.
 `python -m cats.serving.bench --bundle artifacts/models/<run>.joblib` measures the in-process cost without Kafka.
+
+**Measured (Table 3):** the LSTM autoencoder (E4a) scored 20,000 replayed messages at a steady 50 msg/s with
+an end-to-end median of 4.5 ms (p95 9.1 ms, p99 67 ms), on Docker Desktop on a Windows laptop with one scorer
+thread and the dashboard closed. Two things I learned the hard way: (1) replaying a backlog as fast as possible
+makes "end-to-end latency" measure the queue, not the scorer (it read 97 s), so latency is measured at a fixed
+rate below capacity; (2) without pinning BLAS/OpenMP to one thread the scorer used about 6.6 cores and slowed
+to 15-95 msg/s, which is why `docker-compose.yml` sets `OMP_NUM_THREADS=1`. I did not benchmark the maximum
+throughput or the other models in the stack.
 
 ## Layout
 

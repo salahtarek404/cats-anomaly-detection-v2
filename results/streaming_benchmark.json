@@ -1,0 +1,14 @@
+{
+  "mode": "kafka-stream, steady 50 msg/s replay (REPLAY_RATE=50), Docker Desktop on a Windows laptop, scorer pinned to 1 thread, no dashboard",
+  "model": "E4a_lstm_ae_w128",
+  "window": 128,
+  "threshold": 0.4510648846626282,
+  "messages": 20000,
+  "alerts": 486,
+  "throughput_msg_s": 50.364512124226806,
+  "e2e_p50_ms": 4.465828,
+  "e2e_p95_ms": 9.127497249999996,
+  "e2e_p99_ms": 67.45068521999835,
+  "model_p50_ms": 1.680544999999256,
+  "model_p95_ms": 3.6744692998354362
+}
