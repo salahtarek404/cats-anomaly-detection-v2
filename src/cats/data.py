@@ -79,33 +79,60 @@ def load_cats(path: str | Path, metadata_path: str | Path | None = None) -> Cats
     X = df[channels].to_numpy(np.float32)
     y = (df["y"].to_numpy() > 0).astype(np.int8)
     ts = df.index if isinstance(df.index, pd.DatetimeIndex) else None
-    anomalies = (load_metadata(metadata_path, ts, len(y)) if metadata_path
-                 else events_frame(y))
-    if metadata_path and len(anomalies):
-        # the metadata must describe the same dataset version as the labels
-        hit = np.mean([y[s:e].mean() > 0.5 for s, e in zip(anomalies.start, anomalies.end)])
-        print(f"metadata: {len(anomalies)} anomalies, {hit:.0%} of them line up with y == 1")
-        if hit < 0.9:
-            print("WARNING: metadata and labels disagree; is it the same CATS version? "
-                  "Root-cause results will be unreliable.")
+    anomalies = events_frame(y)
+    if metadata_path:
+        anomalies = load_metadata(metadata_path, ts, y)
     return CatsData(X=X, y=y, channels=channels, timestamps=ts, anomalies=anomalies)
 
 
-def load_metadata(path, timestamps: pd.Index | None, n: int) -> pd.DataFrame:
-    """Map the CATS metadata table (start/end time, root cause) onto row indices."""
+    return CatsData(X=X, y=y, channels=channels, timestamps=ts, anomalies=anomalies)
+
+
+def _align(meta_start, meta_end, timestamps, y, shift):
+    st = timestamps.searchsorted(meta_start + shift, side="left")
+    en = timestamps.searchsorted(meta_end + shift, side="right")
+    ok = en > st
+    if not ok.any():
+        return st, en, 0.0
+    hit = np.mean([y[s:e].mean() > 0.5 for s, e in zip(st[ok], en[ok])])
+    return st, en, float(hit) * float(ok.mean())
+
+
+def load_metadata(path, timestamps: pd.Index | None, y: np.ndarray) -> pd.DataFrame:
+    """Map the CATS metadata table (start/end time, root cause) onto row indices.
+
+    Prints how well the table lines up with the labels. If the dates are off by
+    whole years (the metadata and the data file can come from different CATS
+    versions) the best matching shift is used; if nothing lines up the labels'
+    own events are returned and root-cause results are skipped.
+    """
+    n = len(y)
     meta = pd.read_csv(path)
     s_col, e_col = _find_col(meta.columns, "start"), _find_col(meta.columns, "end")
     r_col = _find_col(meta.columns, "root")
     if s_col is None or e_col is None:
         raise ValueError(f"metadata needs start/end columns, got {list(meta.columns)}")
-    if timestamps is not None:
-        st = timestamps.searchsorted(pd.to_datetime(meta[s_col]), side="left")
-        en = timestamps.searchsorted(pd.to_datetime(meta[e_col]), side="right")
-    else:
+    if timestamps is None:
         st, en = meta[s_col].astype(int).to_numpy(), meta[e_col].astype(int).to_numpy() + 1
+    else:
+        ms, me = pd.to_datetime(meta[s_col]), pd.to_datetime(meta[e_col])
+        best = None
+        for days in (0, -365, 365, -730, 730, -366, 366):
+            r = _align(ms, me, timestamps, y, pd.Timedelta(days=days))
+            if best is None or r[2] > best[1][2]:
+                best = (days, r)
+        days, (st, en, score) = best
+        print(f"metadata: data spans {timestamps[0]} .. {timestamps[-1]}; "
+              f"metadata spans {ms.min()} .. {me.max()}; best shift {days} d, alignment {score:.0%}")
+        if score < 0.8:
+            print("WARNING: metadata does not line up with the labels (different CATS version?). "
+                  "Using events found in y; root-cause results are skipped.")
+            return events_frame(y)
     out = pd.DataFrame({"start": np.clip(st, 0, n), "end": np.clip(en, 0, n)})
     out["root_cause"] = meta[r_col].astype(str).str.strip().to_numpy() if r_col else None
-    return out[out.end > out.start].sort_values("start").reset_index(drop=True)
+    out = out[out.end > out.start].sort_values("start").reset_index(drop=True)
+    print(f"metadata: {len(out)} anomaly records matched to rows")
+    return out
 
 
 def events_frame(y: np.ndarray) -> pd.DataFrame:
