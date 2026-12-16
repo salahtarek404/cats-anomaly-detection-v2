@@ -30,6 +30,38 @@ def latest_runs(runs: list[dict]) -> list[dict]:
     return list(seen.values())
 
 
+def _test_section(runs: list[dict], title: str, with_headline: bool = False, note: bool = False) -> list[str]:
+    test_runs = [r for r in runs if "test" in r["metrics"]]
+    if not test_runs:
+        return []
+    best = max(test_runs, key=lambda r: r["metrics"]["test"]["f1"])
+    m0 = test_runs[0]["metrics"]["test"]
+    tr = test_runs[0]["params"]["splits"]["test"]
+    L = [f"### {title}", "",
+         f"Rows {tr[0]:,}-{tr[1] - 1:,}; {m0['n_events']} anomaly events, {m0['anomaly_rate']:.2%} anomalous points. "
+         "Thresholds fixed before the test window is scored. Latency = model only, one message, one CPU thread.", "",
+         "| Run | Model | Window | F1 | PR-AUC | ROC-AUC | Event recall | Fc1 | PA-F1 † | Median delay (s) | Latency p50 (ms) | Root cause top-1 / top-3 |",
+         "|---|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in test_runs:
+        m, md = r["metrics"]["test"], r["params"]["model"]
+        lat = r["metrics"].get("latency", {})
+        rc = r["metrics"].get("root_cause", {})
+        rcs = f"{rc['rc_top1']:.2f} / {rc['rc_top3']:.2f}" if rc else "—"
+        name = f"**{r['run']}**" if r is best else r["run"]
+        L.append(f"| {name} | {md['model']} | {md['window']} | {_f(m['f1'])} | {_f(m['pr_auc'])} | {_f(m['roc_auc'])} | "
+                 f"{_f(m['event_recall'])} | {_f(m['fc1'])} | {_f(m['pa_f1'])} | {_f(m['delay_median_s'], 0)} | "
+                 f"{_f(lat.get('latency_p50_ms'), 2)} | {rcs} |")
+    L += ["", "† point-adjusted F1 marks a whole event as detected after a single hit; it inflates scores and is "
+          "shown only next to the plain F1. Root-cause random baseline: 0.06 / 0.18 (all events, detected or not)."]
+    if with_headline:
+        e0 = next((r for r in test_runs if r["run"].startswith("E0")), None)
+        if e0 and best is not e0:
+            f_base, f_best = e0["metrics"]["test"]["f1"], best["metrics"]["test"]["f1"]
+            L += ["", f"**Headline:** the reproduced baseline scores F1 {f_base:.3f}; the best model here "
+                  f"({best['run']}) scores F1 {f_best:.3f} ({f_best / f_base:.1f}x)."]
+    return L
+
+
 def build(results_dir: str = "results") -> str:
     rd = Path(results_dir)
     runs = latest_runs(load_runs(rd / "runs.jsonl"))
@@ -56,34 +88,14 @@ def build(results_dir: str = "results") -> str:
         L += ["", f"\\* computed from 0/1 predictions in the original project. A detector that never alarms scores "
               f"{base['always_normal_accuracy']:.1%} accuracy on this window."]
 
-    # ---- table 2: held-out test
-    test_runs = [r for r in runs if "test" in r["metrics"]]
-    if test_runs:
-        best = max(test_runs, key=lambda r: r["metrics"]["test"]["f1"])
-        m0 = test_runs[0]["metrics"]["test"]
-        tr = test_runs[0]["params"]["splits"]["test"]
-        L += ["", f"### 2. Held-out test window (rows {tr[0]:,}-{tr[1] - 1:,}; {m0['n_events']} anomaly events, "
-              f"{m0['anomaly_rate']:.2%} anomalous points)", "",
-              "Thresholds fixed before the test window is scored. Latency = model only, one message, one CPU thread.", "",
-              "| Run | Model | Window | F1 | PR-AUC | ROC-AUC | Event recall | Fc1 | PA-F1 † | Median delay (s) | Latency p50 (ms) | Root cause top-1 / top-3 |",
-              "|---|---|---|---|---|---|---|---|---|---|---|---|"]
-        for r in test_runs:
-            m, md = r["metrics"]["test"], r["params"]["model"]
-            lat = r["metrics"].get("latency", {})
-            rc = r["metrics"].get("root_cause", {})
-            rcs = f"{rc['rc_top1']:.2f} / {rc['rc_top3']:.2f}" if rc else "—"
-            name = f"**{r['run']}**" if r is best else r["run"]
-            L.append(f"| {name} | {md['model']} | {md['window']} | {_f(m['f1'])} | {_f(m['pr_auc'])} | {_f(m['roc_auc'])} | "
-                     f"{_f(m['event_recall'])} | {_f(m['fc1'])} | {_f(m['pa_f1'])} | {_f(m['delay_median_s'], 0)} | "
-                     f"{_f(lat.get('latency_p50_ms'), 2)} | {rcs} |")
-        L += ["", "† point-adjusted F1 marks a whole event as detected after a single hit; it inflates scores and is "
-              "shown only next to the plain F1. Root-cause random baseline: 0.06 / 0.18."]
-        e0 = next((r for r in test_runs if r["run"].startswith("E0")), None)
-        if e0:
-            f_base, f_best = e0["metrics"]["test"]["f1"], best["metrics"]["test"]["f1"]
-            L += ["", f"**Headline:** on the held-out test window the reproduced baseline scores F1 {f_base:.3f}; "
-                  f"the best v2 model ({best['run']}) scores F1 {f_best:.3f}"
-                  + (f" ({f_best / f_base:.1f}x)." if f_base > 0 else ".")]
+    # ---- table 2: held-out test (original project's data file)
+    L += _test_section(runs, "2. Held-out test window, original project's data file", with_headline=True)
+
+    # ---- table 2b: official CATS release with root-cause labels
+    v2 = latest_runs(load_runs(rd / "v2data" / "runs.jsonl"))
+    if v2:
+        L += [""] + _test_section(v2, "2b. Held-out test window, official CATS release (200 events, root-cause labels)",
+                                  with_headline=True, note=True)
 
     # ---- table 3: streaming
     if stream:
